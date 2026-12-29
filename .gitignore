@@ -50,3 +50,9 @@ desktop.ini
 .pytest_cache/
 htmlcov/
 .coverage
+
+*.db-shm
+*.db-wal
+*.kuzu*
+frontend/test-results/
+frontend/playwright-report/

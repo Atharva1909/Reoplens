@@ -1,18 +1,22 @@
 """Pydantic schemas for repository operations."""
 
-from datetime import datetime
 from typing import Optional
+
 from pydantic import BaseModel, Field
 
 
 class RepositoryImportRequest(BaseModel):
     """Request to import a repository."""
+
     source: str = Field(..., description="Local path or GitHub URL")
-    source_type: str = Field(..., pattern="^(local|github)$", description="'local' or 'github'")
+    source_type: str = Field(
+        ..., pattern="^(local|github)$", description="'local' or 'github'"
+    )
 
 
 class RepositoryResponse(BaseModel):
     """Repository information response."""
+
     id: str
     name: str
     url: Optional[str] = None
@@ -24,6 +28,7 @@ class RepositoryResponse(BaseModel):
 
 class FileResponse(BaseModel):
     """File information response."""
+
     id: str
     repo_id: str
     path: str
@@ -35,6 +40,7 @@ class FileResponse(BaseModel):
 
 class RepositoryStatsResponse(BaseModel):
     """Repository statistics."""
+
     total_files: int = 0
     supported_files: int = 0
     total_entities: int = 0
@@ -50,6 +56,7 @@ class RepositoryStatsResponse(BaseModel):
 
 class AnalysisStage(BaseModel):
     """A single analysis pipeline stage."""
+
     name: str
     status: str = "pending"  # pending, running, completed, error
     message: Optional[str] = None
@@ -57,6 +64,7 @@ class AnalysisStage(BaseModel):
 
 class AnalysisStatusResponse(BaseModel):
     """Analysis pipeline status."""
+
     repo_id: str
     status: str
     stages: list[AnalysisStage] = []

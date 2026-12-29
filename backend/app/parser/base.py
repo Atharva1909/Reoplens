@@ -8,6 +8,7 @@ from typing import Optional
 @dataclass
 class CodeEntity:
     """A parsed code entity (function, class, method, import, variable)."""
+
     id: str
     name: str
     type: str  # function, class, method, import, variable, interface
@@ -29,6 +30,7 @@ class CodeEntity:
 @dataclass
 class CodeReference:
     """A reference from one entity to another (call, import, usage)."""
+
     source_entity_id: str
     target_name: str
     type: str  # calls, imports, references, inherits
@@ -39,6 +41,7 @@ class CodeReference:
 @dataclass
 class ParseResult:
     """Result of parsing a single source file."""
+
     file_path: str
     language: str
     entities: list[CodeEntity] = field(default_factory=list)
@@ -88,13 +91,17 @@ class BaseParser(ABC):
         """
         ...
 
-    def _generate_entity_id(self, file_path: str, name: str, entity_type: str, line: int) -> str:
+    def _generate_entity_id(
+        self, file_path: str, name: str, entity_type: str, line: int
+    ) -> str:
         """Generate a stable entity ID."""
         # Use path + name + type + line for uniqueness
         safe_path = file_path.replace("/", "_").replace("\\", "_").replace(".", "_")
         return f"{safe_path}__{entity_type}__{name}__{line}"
 
-    def _extract_snippet(self, source_code: str, start_line: int, end_line: int, max_lines: int = 20) -> str:
+    def _extract_snippet(
+        self, source_code: str, start_line: int, end_line: int, max_lines: int = 20
+    ) -> str:
         """Extract a code snippet from source code."""
         lines = source_code.split("\n")
         start = max(0, start_line - 1)

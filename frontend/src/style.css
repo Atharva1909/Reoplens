@@ -1,0 +1,399 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  font:
+    15px/1.55 "Segoe UI",
+    sans-serif;
+  background: #f5f7f7;
+  color: #192c35;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #d6dfdf;
+  border-radius: 9px;
+  background: white;
+  padding: 10px 14px;
+}
+button,
+header,
+.row,
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+button,
+summary,
+select {
+  cursor: pointer;
+}
+button {
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-weight: 550;
+  font-size: 14px;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.52;
+}
+button:hover:not(:disabled),
+.active {
+  background: #def4ef;
+  color: #0d695f;
+}
+svg.lucide {
+  width: 18px;
+  flex-shrink: 0;
+}
+.app {
+  display: grid;
+  grid-template-columns: 244px minmax(0, 1fr);
+  min-height: 100vh;
+}
+aside {
+  background: #12282f;
+  color: #c7d6da;
+  padding: 22px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+h2 {
+  font-size: 24px;
+  letter-spacing: -1px;
+  color: white;
+  margin: 0 8px 22px;
+}
+h2 svg {
+  color: #68ebc9;
+  width: 29px;
+}
+aside small {
+  margin: 22px 10px 8px;
+  color: #8aabad;
+}
+aside select,
+aside button {
+  background: transparent;
+  border-color: transparent;
+  max-width: 100%;
+}
+aside select,
+aside .new {
+  border-color: #395058;
+}
+aside option {
+  color: #172933;
+}
+aside button.active {
+  background: #254c50;
+  color: #8af7d5;
+}
+footer {
+  margin-top: auto;
+  padding: 24px 8px 0;
+  font-size: 12px;
+  color: #9ab7bb;
+}
+header {
+  background: white;
+  border-bottom: 1px solid #e0e6e7;
+  padding: 19px 4%;
+  font-size: 14px;
+}
+header span {
+  margin-left: auto;
+  background: #dff6ec;
+  color: #175942;
+  padding: 4px 12px;
+  border-radius: 30px;
+}
+article {
+  max-width: 1260px;
+  margin: auto;
+  padding: 4%;
+  overflow-wrap: anywhere;
+}
+small,
+label {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #526d72;
+}
+h1 {
+  font-size: clamp(28px, 3vw, 40px);
+  letter-spacing: -0.04em;
+  margin: 4px 0 22px;
+}
+h3 {
+  font-size: 17px;
+  margin: 12px 0;
+}
+p {
+  color: #52676e;
+}
+section,
+form,
+details,
+.canvas {
+  padding: 20px 24px;
+  border-radius: 14px;
+  background: white;
+  border: 1px solid #dce4e6;
+  margin: 14px 0;
+}
+form {
+  display: grid;
+  gap: 14px;
+}
+input,
+textarea {
+  width: 100%;
+}
+textarea {
+  min-height: 105px;
+  resize: vertical;
+}
+button.primary {
+  background: #096a60;
+  color: white;
+  justify-self: start;
+  border: none;
+  padding: 12px 20px;
+}
+.intro {
+  max-width: 690px;
+  margin: 9vh auto;
+}
+.intro form {
+  padding: 30px;
+  margin-top: 35px;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+strong {
+  display: block;
+  font-size: 32px;
+}
+.row {
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.bar {
+  display: grid;
+  grid-template-columns: 130px 1fr 50px;
+  align-items: center;
+  gap: 15px;
+  margin: 12px 0;
+}
+progress {
+  accent-color: #188b7d;
+  width: 100%;
+}
+.warning {
+  background: #fff0d5;
+  color: #7a4913;
+  padding: 14px;
+  margin-bottom: 8px;
+}
+.explore {
+  display: grid;
+  grid-template-columns: 26% minmax(0, 1fr);
+  gap: 12px;
+}
+.explore section {
+  overflow: auto;
+  max-height: 72vh;
+  padding: 12px;
+}
+.explore button {
+  font-size: 13px;
+  border: none;
+  padding: 8px;
+}
+.explore section:first-child button {
+  width: 100%;
+}
+pre {
+  overflow: auto;
+  background: #142732;
+  color: #e2f5fa;
+  padding: 14px;
+  line-height: 1.8;
+  border-radius: 10px;
+  max-height: 54vh;
+}
+pre div {
+  min-width: max-content;
+}
+pre b {
+  display: inline-block;
+  width: 52px;
+  color: #86a6ae;
+}
+.highlight {
+  background: #26635d;
+}
+.answer {
+  white-space: pre-wrap;
+  margin-bottom: 14px;
+}
+.canvas {
+  height: 58vh;
+  padding: 0;
+  overflow: hidden;
+}
+.canvas button {
+  padding: 4px;
+}
+.canvas .react-flow__controls svg {
+  width: auto;
+}
+.react-flow__node {
+  font-size: 13px;
+}
+summary {
+  font-weight: 600;
+}
+details[open] summary {
+  margin-bottom: 12px;
+}
+@media (max-width: 850px) {
+  .app,
+  .explore {
+    display: block;
+  }
+  aside {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 12px;
+  }
+  aside small,
+  footer {
+    display: none;
+  }
+  aside button {
+    padding: 6px;
+    font-size: 12px;
+  }
+  h2 {
+    margin: 0 10px;
+  }
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .explore section:first-child {
+    max-height: 200px;
+  }
+  .intro {
+    margin: 28px auto;
+  }
+  section {
+    padding: 14px;
+  }
+  header {
+    flex-wrap: wrap;
+  }
+}
+
+.explore details {
+  border: 0;
+  margin: 0;
+  padding: 0 0 0 10px;
+}
+.explore summary {
+  font-size: 13px;
+  padding: 6px;
+  margin: 0 !important;
+}
+
+.dep-tools {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr auto;
+  gap: 10px;
+}
+.deps select,
+.deps input {
+  max-width: 100%;
+  min-width: 0;
+}
+.deps .canvas {
+  height: clamp(320px, 50vh, 570px);
+}
+.deps .dep-node {
+  width: 216px;
+  background: white;
+  border: 1px solid #b6cfcc;
+  border-radius: 12px;
+  padding: 12px;
+  text-align: left;
+  box-shadow: 0 3px 9px #1234;
+  cursor: pointer;
+}
+.dep-node small,
+.dep-node span {
+  font-size: 11px;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #50686c;
+}
+.dep-node div div {
+  font-size: 15px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.deps .dep-focus {
+  color: white;
+  background: #124941;
+  border-color: #0b3731;
+}
+.dep-focus small,
+.dep-focus span {
+  color: #a9e8d5;
+}
+.deps .dep-line {
+  font-size: 13px;
+  color: #08655c;
+  border: none;
+  padding: 6px;
+  margin-top: 4px;
+}
+@media (max-width: 850px) {
+  .dep-tools {
+    grid-template-columns: 1fr;
+  }
+}
+
+.deps .overview {
+  height: clamp(420px, 62vh, 850px);
+}
+.deps .dep-node.dep-external {
+  background: #f4efff;
+  border-color: #937bc8;
+}
+.deps .dep-node.dep-idle {
+  background: #f8fafb;
+  border-style: dashed;
+  box-shadow: none;
+}
+.deps .dep-node:hover {
+  border-color: #087e73;
+  box-shadow: 0 0 0 3px #087e7322;
+}
+.deps .overview .react-flow__edge {
+  cursor: pointer;
+}

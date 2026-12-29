@@ -2,7 +2,8 @@
 
 import logging
 from typing import Optional
-from tree_sitter import Language, Parser, Node
+
+from tree_sitter import Language, Node, Parser
 
 from app.parser.base import BaseParser, CodeEntity, CodeReference, ParseResult
 
@@ -10,6 +11,7 @@ logger = logging.getLogger(__name__)
 
 try:
     import tree_sitter_python as tspython
+
     PY_LANGUAGE = Language(tspython.language())
 except ImportError:
     PY_LANGUAGE = None
@@ -39,7 +41,11 @@ class PythonParser(BaseParser):
 
         try:
             tree = self._parser.parse(source_code.encode("utf-8"))
-            self._walk_tree(tree.root_node, file_path, source_code, result, parent_id=None)
+            if tree.root_node.has_error:
+                result.errors.append("Syntax recovery used")
+            self._walk_tree(
+                tree.root_node, file_path, source_code, result, parent_id=None
+            )
         except Exception as e:
             result.errors.append(f"Parse error: {str(e)}")
             result.success = False
@@ -67,7 +73,9 @@ class PythonParser(BaseParser):
                     self._extract_calls(body, entity.id, file_path, result)
                     # Recurse into body for nested functions
                     for child in body.named_children:
-                        self._walk_tree(child, file_path, source_code, result, parent_id=entity.id)
+                        self._walk_tree(
+                            child, file_path, source_code, result, parent_id=entity.id
+                        )
             return  # Don't recurse into function children again
 
         elif node.type == "class_definition":
@@ -77,11 +85,15 @@ class PythonParser(BaseParser):
                 body = node.child_by_field_name("body")
                 if body:
                     for child in body.named_children:
-                        self._walk_tree(child, file_path, source_code, result, parent_id=entity.id)
+                        self._walk_tree(
+                            child, file_path, source_code, result, parent_id=entity.id
+                        )
                 # Extract inheritance
                 superclasses = node.child_by_field_name("superclasses")
                 if superclasses:
-                    self._extract_inheritance(superclasses, entity.id, file_path, result)
+                    self._extract_inheritance(
+                        superclasses, entity.id, file_path, result
+                    )
             return
 
         elif node.type == "decorated_definition":
@@ -101,7 +113,9 @@ class PythonParser(BaseParser):
             if parent_id is None:
                 child = node.named_children[0] if node.named_children else None
                 if child and child.type == "assignment":
-                    entity = self._extract_variable(child, file_path, source_code, parent_id)
+                    entity = self._extract_variable(
+                        child, file_path, source_code, parent_id
+                    )
                     if entity:
                         result.entities.append(entity)
             return
@@ -129,7 +143,12 @@ class PythonParser(BaseParser):
         end_line = node.end_point[0] + 1
 
         # Determine if method (has parent class)
-        entity_type = "method" if parent_id and "class" in (parent_id.split("__")[1] if "__" in parent_id else "") else "function"
+        entity_type = (
+            "method"
+            if parent_id
+            and "class" in (parent_id.split("__")[1] if "__" in parent_id else "")
+            else "function"
+        )
 
         # Parameters
         params_node = node.child_by_field_name("parameters")
@@ -137,7 +156,11 @@ class PythonParser(BaseParser):
 
         # Return type
         return_type_node = node.child_by_field_name("return_type")
-        return_type = return_type_node.text.decode("utf-8").lstrip("-> ").strip() if return_type_node else None
+        return_type = (
+            return_type_node.text.decode("utf-8").lstrip("-> ").strip()
+            if return_type_node
+            else None
+        )
 
         # Async
         is_async = any(c.type == "async" for c in node.children if not c.is_named)
@@ -205,22 +228,44 @@ class PythonParser(BaseParser):
             for child in node.named_children:
                 if child.type == "dotted_name":
                     name = child.text.decode("utf-8")
-                    eid = self._generate_entity_id(file_path, name, "import", start_line)
-                    entities.append(CodeEntity(
-                        id=eid, name=name, type="import", file_path=file_path,
-                        start_line=start_line, end_line=end_line, language="python",
-                        code_snippet=text, import_source=name, parent_id=parent_id,
-                    ))
+                    eid = self._generate_entity_id(
+                        file_path, name, "import", start_line
+                    )
+                    entities.append(
+                        CodeEntity(
+                            id=eid,
+                            name=name,
+                            type="import",
+                            file_path=file_path,
+                            start_line=start_line,
+                            end_line=end_line,
+                            language="python",
+                            code_snippet=text,
+                            import_source=name,
+                            parent_id=parent_id,
+                        )
+                    )
                 elif child.type == "aliased_import":
                     dotted = child.child_by_field_name("name")
                     if dotted:
                         name = dotted.text.decode("utf-8")
-                        eid = self._generate_entity_id(file_path, name, "import", start_line)
-                        entities.append(CodeEntity(
-                            id=eid, name=name, type="import", file_path=file_path,
-                            start_line=start_line, end_line=end_line, language="python",
-                            code_snippet=text, import_source=name, parent_id=parent_id,
-                        ))
+                        eid = self._generate_entity_id(
+                            file_path, name, "import", start_line
+                        )
+                        entities.append(
+                            CodeEntity(
+                                id=eid,
+                                name=name,
+                                type="import",
+                                file_path=file_path,
+                                start_line=start_line,
+                                end_line=end_line,
+                                language="python",
+                                code_snippet=text,
+                                import_source=name,
+                                parent_id=parent_id,
+                            )
+                        )
 
         elif node.type == "import_from_statement":
             # from foo import bar, baz
@@ -231,32 +276,65 @@ class PythonParser(BaseParser):
                 if child.type == "dotted_name" and child != module_node:
                     name = child.text.decode("utf-8")
                     import_src = f"{module_name}.{name}" if module_name else name
-                    eid = self._generate_entity_id(file_path, name, "import", start_line)
-                    entities.append(CodeEntity(
-                        id=eid, name=name, type="import", file_path=file_path,
-                        start_line=start_line, end_line=end_line, language="python",
-                        code_snippet=text, import_source=import_src, parent_id=parent_id,
-                    ))
+                    eid = self._generate_entity_id(
+                        file_path, name, "import", start_line
+                    )
+                    entities.append(
+                        CodeEntity(
+                            id=eid,
+                            name=name,
+                            type="import",
+                            file_path=file_path,
+                            start_line=start_line,
+                            end_line=end_line,
+                            language="python",
+                            code_snippet=text,
+                            import_source=import_src,
+                            parent_id=parent_id,
+                        )
+                    )
                 elif child.type == "aliased_import":
                     dotted = child.child_by_field_name("name")
                     if dotted:
                         name = dotted.text.decode("utf-8")
                         import_src = f"{module_name}.{name}" if module_name else name
-                        eid = self._generate_entity_id(file_path, name, "import", start_line)
-                        entities.append(CodeEntity(
-                            id=eid, name=name, type="import", file_path=file_path,
-                            start_line=start_line, end_line=end_line, language="python",
-                            code_snippet=text, import_source=import_src, parent_id=parent_id,
-                        ))
+                        eid = self._generate_entity_id(
+                            file_path, name, "import", start_line
+                        )
+                        entities.append(
+                            CodeEntity(
+                                id=eid,
+                                name=name,
+                                type="import",
+                                file_path=file_path,
+                                start_line=start_line,
+                                end_line=end_line,
+                                language="python",
+                                code_snippet=text,
+                                import_source=import_src,
+                                parent_id=parent_id,
+                            )
+                        )
 
             # If no specific imports found (e.g., from foo import *), add module import
             if not entities and module_name:
-                eid = self._generate_entity_id(file_path, module_name, "import", start_line)
-                entities.append(CodeEntity(
-                    id=eid, name=module_name, type="import", file_path=file_path,
-                    start_line=start_line, end_line=end_line, language="python",
-                    code_snippet=text, import_source=module_name, parent_id=parent_id,
-                ))
+                eid = self._generate_entity_id(
+                    file_path, module_name, "import", start_line
+                )
+                entities.append(
+                    CodeEntity(
+                        id=eid,
+                        name=module_name,
+                        type="import",
+                        file_path=file_path,
+                        start_line=start_line,
+                        end_line=end_line,
+                        language="python",
+                        code_snippet=text,
+                        import_source=module_name,
+                        parent_id=parent_id,
+                    )
+                )
 
         return entities
 
@@ -278,8 +356,13 @@ class PythonParser(BaseParser):
         eid = self._generate_entity_id(file_path, name, "variable", start_line)
 
         return CodeEntity(
-            id=eid, name=name, type="variable", file_path=file_path,
-            start_line=start_line, end_line=end_line, language="python",
+            id=eid,
+            name=name,
+            type="variable",
+            file_path=file_path,
+            start_line=start_line,
+            end_line=end_line,
+            language="python",
             code_snippet=self._extract_snippet(source_code, start_line, end_line),
             parent_id=parent_id,
         )
@@ -298,29 +381,37 @@ class PythonParser(BaseParser):
                 else:
                     target_name = func_node.text.decode("utf-8")
 
-                result.references.append(CodeReference(
-                    source_entity_id=caller_id,
-                    target_name=target_name,
-                    type="calls",
-                    line=node.start_point[0] + 1,
-                ))
+                result.references.append(
+                    CodeReference(
+                        source_entity_id=caller_id,
+                        target_name=target_name,
+                        type="calls",
+                        line=node.start_point[0] + 1,
+                    )
+                )
 
         for child in node.named_children:
             self._extract_calls(child, caller_id, file_path, result)
 
     def _extract_inheritance(
-        self, superclasses_node: Node, class_id: str, file_path: str, result: ParseResult
+        self,
+        superclasses_node: Node,
+        class_id: str,
+        file_path: str,
+        result: ParseResult,
     ) -> None:
         """Extract class inheritance references."""
         for child in superclasses_node.named_children:
             if child.type in ("identifier", "attribute"):
                 parent_name = child.text.decode("utf-8")
-                result.references.append(CodeReference(
-                    source_entity_id=class_id,
-                    target_name=parent_name,
-                    type="inherits",
-                    line=child.start_point[0] + 1,
-                ))
+                result.references.append(
+                    CodeReference(
+                        source_entity_id=class_id,
+                        target_name=parent_name,
+                        type="inherits",
+                        line=child.start_point[0] + 1,
+                    )
+                )
 
     def _extract_docstring(self, node: Node) -> Optional[str]:
         """Extract docstring from a function or class definition."""
@@ -336,7 +427,7 @@ class PythonParser(BaseParser):
                     # Strip triple quotes
                     for q in ('"""', "'''", '"', "'"):
                         if raw.startswith(q) and raw.endswith(q):
-                            raw = raw[len(q):-len(q)]
+                            raw = raw[len(q) : -len(q)]
                             break
                     return raw.strip()
             break  # Docstring must be first statement

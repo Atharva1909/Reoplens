@@ -1,11 +1,13 @@
 """Pydantic schemas for graph operations."""
 
-from typing import Optional, Any
+from typing import Any, Optional
+
 from pydantic import BaseModel
 
 
 class GraphNodeResponse(BaseModel):
     """A node in the repository code graph."""
+
     id: str
     name: str
     type: str
@@ -19,6 +21,7 @@ class GraphNodeResponse(BaseModel):
 
 class GraphEdgeResponse(BaseModel):
     """An edge in the repository code graph."""
+
     source: str
     target: str
     type: str
@@ -27,6 +30,7 @@ class GraphEdgeResponse(BaseModel):
 
 class GraphDataResponse(BaseModel):
     """Complete graph data for visualization."""
+
     nodes: list[GraphNodeResponse] = []
     edges: list[GraphEdgeResponse] = []
     total_nodes: int = 0
@@ -35,6 +39,7 @@ class GraphDataResponse(BaseModel):
 
 class GraphFilterRequest(BaseModel):
     """Filters for graph queries."""
+
     node_types: Optional[list[str]] = None
     edge_types: Optional[list[str]] = None
     search: Optional[str] = None

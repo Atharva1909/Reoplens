@@ -1,110 +1,56 @@
-"""API routes for graph visualization."""
-
-import logging
-from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
-import aiosqlite
+import asyncio
+from uuid import UUID
 
 from app.database import get_db
-from app.schemas.graph import GraphDataResponse, GraphNodeResponse, GraphEdgeResponse
+from fastapi import Depends, APIRouter, HTTPException, Query
+
+from app.graph.store import location, view
 
 router = APIRouter(prefix="/graph", tags=["graph"])
-logger = logging.getLogger(__name__)
 
-@router.get("/{repo_id}", response_model=GraphDataResponse)
-async def get_repo_graph(
-    repo_id: str,
-    max_nodes: int = Query(200, ge=10, le=1000),
-    db: aiosqlite.Connection = Depends(get_db)
+
+@router.get("/{repo_id}")
+async def graph(
+    repo_id: UUID,
+    db=Depends(get_db),
+    center: str = "",
+    depth: int = Query(3, ge=1, le=5),
+    limit: int = Query(120, ge=2, le=500),
 ):
-    """Get graph data for a repository."""
-    
-    # Check if repo exists
-    cursor = await db.execute("SELECT status FROM repositories WHERE id = ?", (repo_id,))
-    if not await cursor.fetchone():
-        raise HTTPException(status_code=404, detail="Repository not found")
+    repo = str(repo_id)
+    if (
+        not await db.execute_fetchall(
+            "SELECT id FROM repositories WHERE id=? AND status=?", (repo, "analyzed")
+        )
+        or not location(repo).exists()
+    ):
+        raise HTTPException(404, "Graph unavailable. Reimport older repositories.")
+    return await asyncio.to_thread(view, repo, center, depth, limit)
 
-    # Fetch nodes (entities + files)
-    # For a real scalable app we'd filter this heavily; for now we limit to max_nodes
-    cursor = await db.execute(
-        """SELECT id, name, type, file_path, language, start_line, end_line 
-           FROM entities WHERE repo_id = ? LIMIT ?""", 
-        (repo_id, max_nodes)
-    )
-    entity_rows = await cursor.fetchall()
-    
-    nodes = []
-    node_ids = set()
-    
-    for row in entity_rows:
-        node_id = f"entity:{row['id']}"
-        node_ids.add(node_id)
-        nodes.append(GraphNodeResponse(
-            id=node_id,
-            name=row["name"],
-            type=row["type"],
-            file_path=row["file_path"],
-            language=row["language"],
-            start_line=row["start_line"],
-            end_line=row["end_line"]
-        ))
-        
-    # Add files as nodes if they aren't too many
-    cursor = await db.execute(
-        "SELECT id, relative_path, language FROM files WHERE repo_id = ? LIMIT ?",
-        (repo_id, max_nodes)
-    )
-    file_rows = await cursor.fetchall()
-    for row in file_rows:
-        node_id = f"file:{row['id']}"
-        node_ids.add(node_id)
-        nodes.append(GraphNodeResponse(
-            id=node_id,
-            name=row["relative_path"],
-            type="file",
-            file_path=row["relative_path"],
-            language=row["language"]
-        ))
 
-    # Fetch edges (relationships)
-    edges = []
-    cursor = await db.execute(
-        "SELECT source_entity_id, target_entity_id, type, confidence FROM relationships WHERE repo_id = ?", 
-        (repo_id,)
-    )
-    rel_rows = await cursor.fetchall()
-    
-    for row in rel_rows:
-        src = f"entity:{row['source_entity_id']}"
-        tgt = f"entity:{row['target_entity_id']}"
-        # Also need to map file containment (file -> entity)
-        
-        # Only include edges where both nodes exist in our limited subset
-        if src in node_ids and tgt in node_ids:
-            edges.append(GraphEdgeResponse(
-                source=src,
-                target=tgt,
-                type=row["type"],
-                confidence=row["confidence"]
-            ))
-            
-    # Add Defines edges (file -> entity) for root entities
-    cursor = await db.execute(
-        "SELECT id, file_id FROM entities WHERE repo_id = ? AND parent_id IS NULL",
-        (repo_id,)
-    )
-    root_rows = await cursor.fetchall()
-    for row in root_rows:
-        src = f"file:{row['file_id']}"
-        tgt = f"entity:{row['id']}"
-        if src in node_ids and tgt in node_ids:
-            edges.append(GraphEdgeResponse(
-                source=src, target=tgt, type="DEFINES"
-            ))
+@router.get("/{repo_id}/dependencies")
+async def dependencies(repo_id: UUID, db=Depends(get_db)):
+    from app.graph.dependencies import project
 
-    return GraphDataResponse(
-        nodes=nodes,
-        edges=edges,
-        total_nodes=len(nodes),
-        total_edges=len(edges)
+    key = (str(repo_id),)
+    files = await db.execute_fetchall(
+        """SELECT f.id,relative_path,s.content FROM files f 
+        JOIN snapshots s ON s.file_id=f.id JOIN repositories r ON r.id=f.repo_id
+        WHERE f.repo_id=? AND r.status='analyzed' ORDER BY relative_path""",
+        key,
     )
+    if not files:
+        raise HTTPException(404, "Reanalyze this repository to browse dependencies.")
+    symbols = await db.execute_fetchall(
+        """SELECT id,parent_id,name,type,file_path,start_line
+        FROM entities WHERE repo_id=? AND type IN ('function','method','class','interface','record','enum')
+        ORDER BY file_path,start_line""",
+        key,
+    )
+    relations = await db.execute_fetchall(
+        """SELECT r.*,e.start_line AS line FROM relationships r
+        JOIN entities e ON e.id=r.source_entity_id AND e.repo_id=r.repo_id
+        WHERE r.repo_id=? AND r.type IN ('IMPORTS','CALLS','INHERITS','REFERENCES')""",
+        key,
+    )
+    return await asyncio.to_thread(project, files, symbols, relations)

@@ -1,7 +1,7 @@
 """Repository scanner — traverses directories, detects source files, collects metadata."""
 
-import os
 import logging
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class ScannedFile:
     """Metadata for a single scanned source file."""
+
     path: str
     relative_path: str
     extension: str
@@ -25,6 +26,7 @@ class ScannedFile:
 @dataclass
 class ScanResult:
     """Complete scan result for a repository."""
+
     repo_path: str
     files: list[ScannedFile] = field(default_factory=list)
     unsupported_files: list[str] = field(default_factory=list)
@@ -32,6 +34,10 @@ class ScanResult:
     ignored_dirs: list[str] = field(default_factory=list)
     total_files_found: int = 0
     scan_errors: list[str] = field(default_factory=list)
+
+    @property
+    def success(self):
+        return not self.scan_errors
 
     @property
     def supported_file_count(self) -> int:
@@ -55,7 +61,9 @@ class RepositoryScanner:
         max_file_size: int = 0,
     ):
         self.ignored_dirs = set(ignored_dirs or settings.ignored_directories)
-        self.supported_extensions = supported_extensions or settings.supported_extensions
+        self.supported_extensions = (
+            supported_extensions or settings.supported_extensions
+        )
         self.max_file_size = max_file_size or settings.max_file_size
 
     def scan(self, repo_path: str) -> ScanResult:
@@ -77,10 +85,20 @@ class RepositoryScanner:
 
         logger.info("Scanning repository: %s", repo_path)
 
-        for root, dirs, filenames in os.walk(repo_path):
+        for root, dirs, filenames in os.walk(
+            repo_path, onerror=lambda e: result.scan_errors.append(str(e))
+        ):
             # Filter out ignored directories (modifies dirs in-place to prune traversal)
             original_dirs = dirs[:]
-            dirs[:] = [d for d in dirs if not self._should_ignore_dir(d)]
+            dirs[:] = [
+                d
+                for d in dirs
+                if not self._should_ignore_dir(d)
+                and not os.path.islink(os.path.join(root, d))
+                and not getattr(os.path, "isjunction", lambda _: False)(
+                    os.path.join(root, d)
+                )
+            ]
             for ignored in set(original_dirs) - set(dirs):
                 result.ignored_dirs.append(os.path.join(root, ignored))
 
@@ -90,6 +108,16 @@ class RepositoryScanner:
                 relative_path = os.path.relpath(file_path, repo_path).replace("\\", "/")
                 ext = os.path.splitext(filename)[1].lower()
 
+                if (
+                    os.path.islink(file_path)
+                    or not os.path.isfile(file_path)
+                    or not Path(file_path)
+                    .resolve()
+                    .is_relative_to(Path(repo_path).resolve())
+                ):
+                    continue
+                if filename.lower() == "readme":
+                    ext = ".md"
                 # Check if supported
                 if ext not in self.supported_extensions:
                     result.unsupported_files.append(relative_path)
@@ -104,7 +132,9 @@ class RepositoryScanner:
 
                 if file_size > self.max_file_size:
                     result.skipped_large_files.append(relative_path)
-                    logger.warning("Skipping large file (%d bytes): %s", file_size, relative_path)
+                    logger.warning(
+                        "Skipping large file (%d bytes): %s", file_size, relative_path
+                    )
                     continue
 
                 # Count lines

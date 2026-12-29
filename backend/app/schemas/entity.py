@@ -1,11 +1,13 @@
 """Pydantic schemas for code entities."""
 
 from typing import Optional
+
 from pydantic import BaseModel
 
 
 class EntityResponse(BaseModel):
     """Code entity response."""
+
     id: str
     repo_id: str
     file_id: Optional[str] = None
@@ -21,6 +23,7 @@ class EntityResponse(BaseModel):
 
 class EntityDetailResponse(BaseModel):
     """Detailed entity information with relationships."""
+
     entity: EntityResponse
     callers: list[EntityResponse] = []
     callees: list[EntityResponse] = []

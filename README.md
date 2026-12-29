@@ -1,120 +1,52 @@
-# RepoLens — An AI-Powered Lens into a Repository
+# RepoLens
 
-RepoLens is a local-first, developer-oriented AI repository intelligence platform. It analyzes entire software repositories, extracts structure and relationships using AST parsing, builds a repository-level code graph, and uses hybrid retrieval (vector + keyword + graph expansion) to answer natural-language queries about your codebase using a local LLM.
+Local repository exploration, evidence-based Q&A and error localization. RepoLens reads projects as data. You do not need to install or run the application being analyzed.
 
-Inspired by [REPOGRAPH (ICLR 2025)](https://proceedings.iclr.cc/paper_files/paper/2025/hash/4a4a3c197deac042461c677219efd36c-Abstract-Conference.html).
+## Run this checkout
 
-## Features
-
-- **Local-First Architecture:** No OpenAI API keys required. Runs entirely on your machine.
-- **AST Parsing:** Uses `tree-sitter` for precise extraction of functions, classes, imports, and variables (Python, JS, TS).
-- **Code Graph:** Automatically constructs a Directed Graph of your repository (Contains, Imports, Calls, Inherits).
-- **Hybrid Search:** Combines ChromaDB (semantic), SQLite (keyword), and NetworkX (k-hop graph expansion) for retrieval.
-- **AI Explanations:** Uses Ollama (e.g., Llama 3.2, Qwen 2.5 Coder) to explain code with exact file and line number citations.
-- **Interactive Visualization:** Explore your code graph interactively via React Flow.
-
-## Architecture
-
-See `docs/architecture.md` for a detailed system diagram and Data Flow Diagrams.
-
-## Technology Stack
-
-- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS v4, React Flow
-- **Backend:** Python 3.11+, FastAPI, Uvicorn, SQLite (`aiosqlite`)
-- **Parsing:** Tree-sitter (`tree-sitter-python`, `tree-sitter-javascript`, `tree-sitter-typescript`)
-- **Graph:** NetworkX
-- **Vector Store:** ChromaDB (using built-in ONNX `all-MiniLM-L6-v2` - no GPU/API required)
-- **LLM:** Ollama (`llama3.2` by default)
-
-## Prerequisites (Windows/Linux/Mac)
-
-1. **Python 3.11+**
-2. **Node.js 18+**
-3. **Ollama** (Optional, but highly recommended for AI explanations)
-   - Download from [ollama.com](https://ollama.com)
-   - Run: `ollama run llama3.2`
-
-## Installation & Setup
-
-Clone the repository and set up the backend and frontend.
-
-### 1. Backend Setup
+From the Reoplens directory on Windows, with the installed environment and built client, start one process.
 
 ```powershell
-# Navigate to backend directory
-cd backend
-
-# Create a virtual environment
-python -m venv venv
-
-# Activate virtual environment
-# On Windows:
-.\venv\Scripts\activate
-# On Linux/Mac:
-# source venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Configure environment (Optional)
-copy ..\.env.example ..\.env
+.\env\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
-### 2. Frontend Setup
+Open [RepoLens](http://127.0.0.1:8000) or [API documentation](http://127.0.0.1:8000/docs). Start Ollama locally and check `ollama list` for `qwen2.5:3b`. When the model is unavailable the search results still work. Use Ctrl+C to stop the server.
+
+## Fresh installation
+
+Use Python 3.13, Git, Node.js with npm and Ollama. Run from this repository root. The initial package and model downloads require network access. Chroma downloads its default MiniLM embeddings on first use if absent.
 
 ```powershell
-# Open a new terminal and navigate to frontend directory
-cd frontend
-
-# Install dependencies
-npm install
+python -m venv env
+.\env\Scripts\python.exe -m pip install -r backend/requirements.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+ollama pull qwen2.5:3b
 ```
 
-## Running the Application
+On Linux use `python3.13` and `./env/bin/python` in place of the Windows interpreter. Keep a single Uvicorn worker. Optional settings can be placed in a root .env using .env.example. Run the frontend build again and restart FastAPI after changing the client. For UI development run `npm --prefix frontend run dev` with the API already on port 8000.
 
-You need two terminals running simultaneously.
+## Demonstration
 
-### Start the Backend
-```powershell
-cd backend
-.\venv\Scripts\activate
-python -m uvicorn app.main:app --reload --port 8000
-```
+1. Choose **Import repository**. Enter the full path to `examples/sample-repository` or a public GitHub HTTPS URL. Monitor the status in the top bar. Review any warnings on the overview. An unchanged analysis may reopen a prior snapshot. Use **Reanalyze** to force a fresh snapshot, including for projects imported before this version.
+2. Open **Source explorer**. Expand directories, filter paths, or select a symbol to jump to a line. The viewer shows the indexed snapshot.
+3. In **Ask RepoLens**, try “Where is login_user defined?” Expand the evidence cards and check the source. Evidence IDs identify retrieved snippets. A valid ID cannot establish that every generated claim is true.
+4. In **Knowledge graph**, choose **All files** to see every indexed file on one canvas. Select a file for its functions, classes and linked symbols from other files, then select a symbol for direct callers and dependencies. Click an arrow to inspect its source evidence. Back retraces these steps. For a focused view, choose Files or Functions & classes. Search for a path or symbol, then follow a node or filter by Uses and Used by. Only the focused view limits the graph to six direct neighbors per page. Open a connection below the graph to inspect its source. File mode combines cross-file imports, calls and references. Function mode also includes calls within a file.
+5. Paste `File "src/auth/service.py", line 15, in login_user` in **Investigate error**. Inspect the highlighted line, dependencies and ranked alternatives. A frame identifies an execution site. It does not by itself establish the root cause.
+6. Import an actual Git working tree to use **Git history**. The bundled sample is a subfolder without its own Git history. Review commit details alongside matching frames.
 
-### Start the Frontend
-```powershell
-cd frontend
-npm run dev
-```
+## Recover older analyses
 
-Open your browser to `http://localhost:5173`.
+A snapshot marked **Reanalysis required** lacks the graph, source snapshots or Git index expected by this version. Choose **Reanalyze repository**. This creates a separate import from the current local directory or current GitHub revision. The previous record stays in the selector. Git history requires a working tree root with commits. For trace matching, a filename alone is accepted when unique. Use the full relative path to disambiguate duplicate filenames.
 
-## Demo Mode
+## Operating boundaries
 
-To test RepoLens without downloading an external repository, use the included sample repository.
+For personal use on localhost. There is no user authentication. Keep the API private. The service can read local paths available to its process and stores full supported source snapshots, queries, answers, Git metadata, graph data and embeddings on disk. Use only repositories you may process. Do not commit storage, local credentials or environment files. No automatic retention cleanup is provided.
 
-1. Open RepoLens in your browser.
-2. Go to **Import Repository** (or the Dashboard).
-3. Select **Local Path**.
-4. Enter the path to the sample repository (e.g., `C:\Users\...\Reoplens\examples\sample-repository`).
-5. Click **Analyze**.
+See [architecture](docs/architecture.md) and [evaluation and SRS coverage](docs/evaluation.md).
 
-## Testing
+### GitHub imports
 
-To run the automated test suite:
+RepoLens requests a partial clone of the default branch and uses sparse checkout for supported source and documentation. Git history remains available, including the history of changes before the current revision. The history view excludes ignored folders such as virtualenv and node_modules. Large datasets, databases and model weights are outside the supported file list. The checkout is for analysis, not for running the imported project.
 
-```powershell
-cd backend
-.\venv\Scripts\activate
-python -m pytest tests/ -v
-```
-
-## Troubleshooting
-
-- **Ollama connection failed:** Ensure Ollama is running in the background. The default URL is `http://localhost:11434`.
-- **Database locked error:** RepoLens uses SQLite in WAL mode. If you see locking errors during heavy analysis, ensure the backend process isn't being forcefully killed during DB writes.
-- **Tree-sitter parsing fails:** Ensure you are using Python 3.11, 3.12, or 3.13, which have pre-built wheels for `tree-sitter` packages.
-
-## Research References
-
-See `docs/research.md` for details on how academic research (REPOGRAPH, Context-Aware Code Review) influenced the design of RepoLens.
+Each transfer step has a 600-second limit by default. Set GIT_TIMEOUT_SECONDS in the project .env and restart the server to adjust it. On a failed import, choose **Retry analysis** to create a separate checkout. Git may fetch older file contents on demand for line attribution.
